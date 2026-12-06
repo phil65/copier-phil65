@@ -1,12 +1,55 @@
 name: Build
 
-on: [push, pull_request]
+# Pushes to branches run the core matrix; tags (releases), pull requests, the weekly run
+# and manual runs the full one (see the test job's exclude)
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 4 * * 1"  # Mondays: the full matrix on the default branch
+  workflow_dispatch:
+
+concurrency:  # A newer push to the same branch replaces the run in progress
+  group: {% raw %}${{ github.workflow }}-${{ github.ref }}{% endraw %}
+  cancel-in-progress: {% raw %}${{ !startsWith(github.ref, 'refs/tags/') }}{% endraw %}
 
 env:
   FORCE_COLOR: 1
   RUFF_OUTPUT_FORMAT: github
 
 jobs:
+  lint:
+    # Once, not per test job: the results don't depend on the platform
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+{% if libraries_use_qt %}
+
+      - uses: tlambert03/setup-qt-libs@v1
+
+{% endif %}
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+          python-version: "{{ python_minimum_version }}"
+
+      - name: Install dependencies (uv sync)
+        run: uv sync --all-extras --no-group docs
+
+      # ruff / ty come from the pinned `lint` group, same versions as pre-commit.
+      - name: Check for code issues (ruff check)
+        run: uv run --no-group docs ruff check .
+
+      - name: Check code format (ruff format)
+        run: uv run --no-group docs ruff format --check .
+
+      - name: Static type checking (ty)
+        run: uv run --no-group docs ty check
+
   test:
     runs-on: {% raw %}${{ matrix.os }}{% endraw %}
     timeout-minutes: 30
@@ -18,8 +61,22 @@ jobs:
       fail-fast: false
       matrix:
         python_version: [{% for minor in range(python_minimum_version.split('.')[1] | int, 17) %}"3.{{ minor }}"{{ ", " if not loop.last }}{% endfor %}]
-        os: ["ubuntu-latest", "macos-latest", "windows-latest"]{% if ci_free_threading %}
+        os: ["ubuntu-latest", "macos-latest", "windows-latest"]
+        # Branch pushes: Linux on every stable version, Windows on the oldest; macOS, the
+        # other Windows versions and the pre-release in the full matrix. "none" matches
+        # nothing: the full matrix excludes nothing.
+        exclude:
+          - os: {% raw %}${{ (startsWith(github.ref, 'refs/tags/') || github.event_name != 'push') && 'none' || 'macos-latest' }}{% endraw %}
+{%- for minor in range((python_minimum_version.split('.')[1] | int) + 1, 16) %}
+          - os: {% raw %}${{ (startsWith(github.ref, 'refs/tags/') || github.event_name != 'push') && 'none' || 'windows-latest' }}{% endraw %}
+            python_version: "3.{{ minor }}"
+{%- endfor %}
+          - python_version: {% raw %}${{ (startsWith(github.ref, 'refs/tags/') || github.event_name != 'push') && 'none' || '3.16' }}{% endraw %}
         include:
+          # Coverage in one job only: it slows the tests down
+          - python_version: "{{ python_minimum_version }}"
+            os: ubuntu-latest
+            coverage: true{% if ci_free_threading %}
           # Free-threaded CPython (PEP 703): races the GIL used to hide
           - python_version: "{{ python_minimum_version }}t"
             os: ubuntu-latest{% endif %}
@@ -53,20 +110,12 @@ jobs:
         # A free-threaded build may lack wheels for some extras: then it syncs without extras{% endif %}
         run: uv sync --all-extras --no-group docs{% if ci_free_threading %}{% raw %}${{ endsWith(matrix.python_version, 't') && ' || uv sync --no-group docs' || '' }}{% endraw %}{% endif %}
 
-      # ruff / ty come from the pinned `lint` group, same versions as pre-commit.
-      - name: Check for code issues (ruff check)
-        run: uv run --no-group docs ruff check .
-
-      - name: Check code format (ruff format)
-        run: uv run --no-group docs ruff format --check .
-
-      - name: Static type checking (ty)
-        run: uv run --no-group docs ty check
-
       - name: Run tests
-        run: uv run --no-group docs pytest --cov-report=xml --cov=src/{{ python_package_import_name }}/ --cov-report=term-missing
+        # In parallel (pytest-xdist); coverage in the coverage job only
+        run: uv run --no-group docs pytest -n auto {% raw %}${{ matrix.coverage && '{% endraw %}--cov-report=xml --cov=src/{{ python_package_import_name }}/ --cov-report=term-missing{% raw %}' || '' }}{% endraw %}
 
       - name: Upload test results to Codecov
+        if: matrix.coverage
         # The upload sometimes hangs; never let it fail or block the build.
         timeout-minutes: 5
         continue-on-error: true
@@ -78,7 +127,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: test
+    needs: [lint, test]
     if: startsWith(github.ref, 'refs/tags/')
     permissions:
       # this permission is mandatory for trusted publishing
@@ -100,7 +149,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: pyproject.toml
-          cache-suffix: {% raw %}py${{ matrix.python_version }}{% endraw %}
+          cache-suffix: py{{ python_minimum_version }}
 
       - name: Build package
         run: uv build
