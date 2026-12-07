@@ -13,7 +13,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run ty check               # type check (warnings fail too)
 uv run mknodes build          # docs (README + auto-generated pages)
 uv build
-uv run pre-commit install     # once per clone: lint on commit, tests on push
+prek install                  # once per clone: lint on commit, tests on push
 ```
 
 The full test suite runs in the pre-push hook, not on commit: while working, run the tests

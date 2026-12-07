@@ -1,7 +1,7 @@
 default_language_version:
   python: python{{ python_minimum_version }}
 default_stages: [pre-commit]
-# `pre-commit install` sets up all three (the tests run on push, commit messages are checked).
+# `prek install` sets up all three (the tests run on push, commit messages are checked).
 default_install_hook_types: [pre-commit, commit-msg, pre-push]
 # Hooks run with `uv run --no-sync`: they use the venv exactly as you synced it
 # (e.g. `uv sync --all-extras`). Plain `uv run` would re-sync without extras
