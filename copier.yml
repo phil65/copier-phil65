@@ -96,7 +96,7 @@ libraries_use_qt:
 
 ci_free_threading:
   type: bool
-  help: Also test on free-threaded CPython (3.14t, no GIL; allowed to fail)?
+  help: Also test on free-threaded CPython (3.14t, no GIL; Linux, full CI matrix only, allowed to fail)?
   default: false
 
 libraries_use_pydantic:

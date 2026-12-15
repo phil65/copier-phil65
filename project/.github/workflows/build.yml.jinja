@@ -54,32 +54,41 @@ jobs:
     runs-on: {% raw %}${{ matrix.os }}{% endraw %}
     timeout-minutes: 30
     # The newest entry is a CPython pre-release: test it early, but don't let it block the build.
-    # When a new CPython ships: bump this version and the matrix range end (stable versions must pass).
+    # When a new CPython ships: bump this version, the matrix range end and `linux_only`
+    # (stable versions must pass).
     # A free-threaded build (`t` suffix, no GIL) is allowed to fail too: C extensions may lag.
     continue-on-error: {% raw %}${{ matrix.python_version == '3.16' || endsWith(matrix.python_version, 't') }}{% endraw %}
     strategy:
       fail-fast: false
       matrix:
-        python_version: [{% for minor in range(python_minimum_version.split('.')[1] | int, 17) %}"3.{{ minor }}"{{ ", " if not loop.last }}{% endfor %}]
+        python_version: [{% for minor in range(python_minimum_version.split('.')[1] | int, 17) %}"3.{{ minor }}"{{ ", " if not loop.last }}{% endfor %}{% if ci_free_threading %}, "{{ python_minimum_version }}t"{% endif %}]
         os: ["ubuntu-latest", "macos-latest", "windows-latest"]
-        # Branch pushes: Linux on every stable version, Windows on the oldest; macOS, the
-        # other Windows versions and the pre-release in the full matrix. "none" matches
-        # nothing: the full matrix excludes nothing.
+{%- set linux_only = ["3.16"] + ([python_minimum_version ~ "t"] if ci_free_threading else []) %}
         exclude:
+          # The pre-release{% if ci_free_threading %} and the free-threaded build (PEP 703: races the GIL used to hide){% endif %} on Linux
+          # only: without wheels the other platforms compile for minutes, then fail anyway.
+{%- for version in linux_only %}
+          - os: macos-latest
+            python_version: "{{ version }}"
+          - os: windows-latest
+            python_version: "{{ version }}"
+{%- endfor %}
+          # Branch pushes: Linux on every stable version, Windows on the oldest; macOS, the
+          # other Windows versions{% if ci_free_threading %}, the free-threaded build{% endif %} and the pre-release in the full matrix.
+          # "none" matches nothing: the full matrix excludes nothing more.
           - os: {% raw %}${{ (startsWith(github.ref, 'refs/tags/') || github.event_name != 'push') && 'none' || 'macos-latest' }}{% endraw %}
 {%- for minor in range((python_minimum_version.split('.')[1] | int) + 1, 16) %}
           - os: {% raw %}${{ (startsWith(github.ref, 'refs/tags/') || github.event_name != 'push') && 'none' || 'windows-latest' }}{% endraw %}
             python_version: "3.{{ minor }}"
 {%- endfor %}
-          - python_version: {% raw %}${{ (startsWith(github.ref, 'refs/tags/') || github.event_name != 'push') && 'none' || '3.16' }}{% endraw %}
+{%- for version in linux_only %}
+          - python_version: {% raw %}${{ (startsWith(github.ref, 'refs/tags/') || github.event_name != 'push') && 'none' || '{% endraw %}{{ version }}{% raw %}' }}{% endraw %}
+{%- endfor %}
         include:
           # Coverage in one job only: it slows the tests down
           - python_version: "{{ python_minimum_version }}"
             os: ubuntu-latest
-            coverage: true{% if ci_free_threading %}
-          # Free-threaded CPython (PEP 703): races the GIL used to hide
-          - python_version: "{{ python_minimum_version }}t"
-            os: ubuntu-latest{% endif %}
+            coverage: true
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
