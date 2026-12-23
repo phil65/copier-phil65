@@ -40,7 +40,7 @@ jobs:
       - name: Install dependencies (uv sync)
         run: uv sync --all-extras --no-group docs
 
-      # ruff / ty come from the pinned `lint` group, same versions as pre-commit.
+      # ruff / ty come from the `lint` group (unpinned: the newest versions).
       - name: Check for code issues (ruff check)
         run: uv run --no-group docs ruff check .
 
