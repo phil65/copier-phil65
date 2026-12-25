@@ -239,9 +239,11 @@ runtime-evaluated-decorators = [
   "typer.Typer.command",
 ]
 
+{% if python_minimum_version.split('.')[1] | int >= 14 -%}
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "__future__.annotations".msg = "Python 3.14+ evaluates annotations lazily (PEP 649); drop the import."
 
+{% endif -%}
 [tool.ruff.lint.isort]
 lines-after-imports = 2
 # lines-between-types = 1
