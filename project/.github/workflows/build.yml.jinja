@@ -132,7 +132,7 @@ jobs:
         run: echo "::warning::Tests skipped, the dependencies don't install on Python {% raw %}${{ matrix.python_version }}{% endraw %}"
 
       - name: Run tests
-        if: steps.sync.outcome == 'success'
+        if: steps.sync.outcome != 'failure'
         # In parallel (pytest-xdist); coverage in the coverage job only
         run: uv run --no-group docs pytest -n auto {% raw %}${{ matrix.coverage && '{% endraw %}--cov-report=xml --cov=src/{{ python_package_import_name }}/ --cov-report=term-missing{% raw %}' || '' }}{% endraw %}
 
