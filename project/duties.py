@@ -28,8 +28,8 @@ def test(ctx, *args: str):
 
 @duty(capture=False)
 def clean(ctx):
-    """Clean all files from the Git directory except checked-in files."""
-    ctx.run("git clean -dfX")
+    """Remove all files ignored by Git, except .env and .python-version."""
+    ctx.run(["git", "clean", "-dfX", "-e", "!.env", "-e", "!.python-version"])
 
 
 @duty(capture=False)
