@@ -16,6 +16,9 @@ concurrency:  # A newer push to the same branch replaces the run in progress
 env:
   FORCE_COLOR: 1
   RUFF_OUTPUT_FORMAT: github
+{%- if libraries_use_qt %}
+  QT_QPA_PLATFORM: offscreen  # The runners have no display
+{%- endif %}
 
 jobs:
   lint:
