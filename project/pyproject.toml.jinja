@@ -62,10 +62,10 @@ dev = [
   "pyreadline3",
   "pytest",
   "pytest-cov",
-  "pytest-xdist",  # CI runs the tests in parallel (-n auto)
 {%- if libraries_use_qt %}
   "pytest-qt",
 {%- endif %}
+  "pytest-xdist",  # CI runs the tests in parallel (-n auto)
   # Only add below (Copier)
 ]
 benchmark = ["pyinstrument"]
@@ -76,6 +76,7 @@ docs = [
 ]
 lint = [
   "ruff",
+  "tombi",
   "ty",
   # Only add below (Copier)
 ]
