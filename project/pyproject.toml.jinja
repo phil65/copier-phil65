@@ -3,13 +3,13 @@
 [project]
 name = "{{ python_package_distribution_name }}"
 version = "0.0.1"
-description = "{{ project_description }}"
+description = {{ project_description | quoted }}
 readme = "README.md"
 requires-python = ">={{ python_minimum_version }}"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [
-  { name = "{{ author_fullname }}", email = "{{ author_email }}" },
+  { name = {{ author_fullname | quoted }}, email = {{ author_email | quoted }} },
 ]
 keywords = []
 classifiers = [
@@ -52,7 +52,7 @@ Documentation = "https://{{ repository_namespace }}.github.io/{{ repository_name
 Issues = "https://github.com/{{ repository_namespace }}/{{ repository_name }}/issues"
 Source = "https://github.com/{{ repository_namespace }}/{{ repository_name }}"
 {%- for spec in specs %}
-"Spec: {{ spec.name }}" = "{{ spec.url }}"
+{{ ("Spec: " ~ spec.name) | quoted }} = {{ spec.url | quoted }}
 {%- endfor %}
 
 [dependency-groups]

@@ -1,3 +1,4 @@
+import json
 import re
 import subprocess
 import textwrap
@@ -25,6 +26,11 @@ def slugify(value: Any, separator: str = "-"):
     )
     value = re.sub(r"[^\w\s-]", "", value.lower())
     return re.sub(r"[-_\s]+", separator, value).strip("-_")
+
+
+def quoted(value: Any) -> str:
+    """Return the value as a double-quoted string, valid in TOML, YAML and Python."""
+    return json.dumps(str(value), ensure_ascii=False)
 
 
 def wrap_text(text: str, width: int = 80) -> str:
@@ -66,6 +72,7 @@ class MyExtensions(Extension):
         environment.filters["git_user_name"] = git_user_name
         environment.filters["git_user_email"] = git_user_email
         environment.filters["slugify"] = slugify
+        environment.filters["quoted"] = quoted
         environment.filters["wrap_text"] = wrap_text
         environment.filters["ensure_period"] = ensure_period
         environment.globals["current_year"] = date.today().year
