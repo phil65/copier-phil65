@@ -1,7 +1,8 @@
 name: Build
 
 # Pushes to branches run the core matrix; tags (releases), pull requests, the weekly run
-# and manual runs the full one (see the test job's exclude)
+# and manual runs all stable versions on every platform. The CPython pre-release only runs
+# weekly and manually (see the test job's exclude)
 on:
   push:
   pull_request:
@@ -9,8 +10,8 @@ on:
     - cron: "0 4 * * 1"  # Mondays: the full matrix on the default branch
   workflow_dispatch:
 
-concurrency:  # A newer push to the same branch replaces the run in progress
-  group: {% raw %}${{ github.workflow }}-${{ github.ref }}{% endraw %}
+concurrency:  # A newer push to the same branch replaces the run in progress (not the weekly run)
+  group: {% raw %}${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}{% endraw %}
   cancel-in-progress: {% raw %}${{ !startsWith(github.ref, 'refs/tags/') }}{% endraw %}
 
 env:
@@ -54,7 +55,8 @@ jobs:
     runs-on: {% raw %}${{ matrix.os }}{% endraw %}
     timeout-minutes: 30
     # The newest entry is a CPython pre-release: test it early, but don't let it block the build.
-    # When a new CPython ships: bump this version, the matrix range end and `linux_only`
+    # When a new CPython ships: bump this version (also in the sync step and the exclude),
+    # the matrix range ends, `linux_only` and the classifiers in pyproject.toml
     # (stable versions must pass).
     # A free-threaded build (`t` suffix, no GIL) is allowed to fail too: C extensions may lag.
     continue-on-error: {% raw %}${{ matrix.python_version == '3.16' || endsWith(matrix.python_version, 't') }}{% endraw %}
@@ -74,16 +76,19 @@ jobs:
             python_version: "{{ version }}"
 {%- endfor %}
           # Branch pushes: Linux on every stable version, Windows on the oldest; macOS, the
-          # other Windows versions{% if ci_free_threading %}, the free-threaded build{% endif %} and the pre-release in the full matrix.
-          # "none" matches nothing: the full matrix excludes nothing more.
+          # other Windows versions on tags, pull requests, weekly and manual runs.
+          # "none" matches nothing: those exclude nothing more.
           - os: {% raw %}${{ (startsWith(github.ref, 'refs/tags/') || github.event_name != 'push') && 'none' || 'macos-latest' }}{% endraw %}
 {%- for minor in range((python_minimum_version.split('.')[1] | int) + 1, 16) %}
           - os: {% raw %}${{ (startsWith(github.ref, 'refs/tags/') || github.event_name != 'push') && 'none' || 'windows-latest' }}{% endraw %}
             python_version: "3.{{ minor }}"
 {%- endfor %}
-{%- for version in linux_only %}
-          - python_version: {% raw %}${{ (startsWith(github.ref, 'refs/tags/') || github.event_name != 'push') && 'none' || '{% endraw %}{{ version }}{% raw %}' }}{% endraw %}
-{%- endfor %}
+          # Versions that may fail don't run on tags, a release would wait for them: the
+          # pre-release runs weekly and manually{% if ci_free_threading %}, the free-threaded build on pull requests too{% endif %}.
+          - python_version: {% raw %}${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'none' || '3.16' }}{% endraw %}
+{%- if ci_free_threading %}
+          - python_version: {% raw %}${{ github.event_name != 'push' && 'none' || '{% endraw %}{{ python_minimum_version }}{% raw %}t' }}{% endraw %}
+{%- endif %}
         include:
           # Coverage in one job only: it slows the tests down
           - python_version: "{{ python_minimum_version }}"
@@ -115,11 +120,19 @@ jobs:
           cache-suffix: {% raw %}py${{ matrix.python_version }}{% endraw %}
           python-version: {% raw %}${{ matrix.python_version }}{% endraw %}
 
-      - name: Install dependencies (uv sync){% if ci_free_threading %}
+      - name: Install dependencies (uv sync)
+        id: sync
+        # Dependencies may not install on the pre-release yet: then the tests are skipped
+        continue-on-error: {% raw %}${{ matrix.python_version == '3.16' }}{% endraw %}{% if ci_free_threading %}
         # A free-threaded build may lack wheels for some extras: then it syncs without extras{% endif %}
         run: uv sync --all-extras --no-group docs{% if ci_free_threading %}{% raw %}${{ endsWith(matrix.python_version, 't') && ' || uv sync --no-group docs' || '' }}{% endraw %}{% endif %}
 
+      - name: Report skipped tests
+        if: steps.sync.outcome == 'failure'
+        run: echo "::warning::Tests skipped, the dependencies don't install on Python {% raw %}${{ matrix.python_version }}{% endraw %}"
+
       - name: Run tests
+        if: steps.sync.outcome == 'success'
         # In parallel (pytest-xdist); coverage in the coverage job only
         run: uv run --no-group docs pytest -n auto {% raw %}${{ matrix.coverage && '{% endraw %}--cov-report=xml --cov=src/{{ python_package_import_name }}/ --cov-report=term-missing{% raw %}' || '' }}{% endraw %}
 
