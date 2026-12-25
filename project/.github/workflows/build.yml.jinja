@@ -180,8 +180,11 @@ jobs:
         run: uv build
 
       - name: Generate release notes
-        # From the Conventional Commits since the previous tag (cliff.toml)
-        run: uvx git-cliff --latest --strip header --output release-notes.md
+        # From the Conventional Commits since the previous tag (cliff.toml). Not --latest: the
+        # newest tag of the repository can be another one.
+        run: |
+          previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$GITHUB_REF_NAME^" || true)
+          uvx git-cliff ${previous:+"$previous.."} --strip header --output release-notes.md
 
       - name: Publish package distributions to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
