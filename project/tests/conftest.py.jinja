@@ -1,1 +1,10 @@
 """Shared pytest fixtures."""
+
+import asyncio
+
+
+# pytest-asyncio calls these in every test, Python 3.16 removed them.
+# Drop this once pytest-asyncio supports 3.16.
+if not hasattr(asyncio, "get_event_loop_policy"):
+    asyncio.get_event_loop_policy = lambda: None
+    asyncio.set_event_loop_policy = lambda policy: None
