@@ -1,9 +1,9 @@
-site_name: "{{ project_name }}"
-site_description: "{{ project_description }}"
+site_name: {{ project_name | quoted }}
+site_description: {{ project_description | quoted }}
 repo_url: "https://github.com/{{ repository_namespace }}/{{repository_name}}/"
 site_url: https://{{ repository_namespace }}.github.io/{{repository_name}}/
-site_author: "{{ author_fullname }}"
-copyright: Copyright &copy; {{ copyright_date }} {{ copyright_holder }}
+site_author: {{ author_fullname | quoted }}
+copyright: {{ ("Copyright &copy; " ~ copyright_date ~ " " ~ copyright_holder) | quoted }}
 
 theme:
   name: material
