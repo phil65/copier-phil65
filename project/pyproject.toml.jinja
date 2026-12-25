@@ -280,6 +280,10 @@ incompatible-mutable-override = "ignore"
 default-groups = ["dev", "lint", "docs"]
 
 [tool.uv.build-backend]
+{#- uv_build derives the module from the distribution name: only written if that is wrong. #}
+{%- if python_package_distribution_name | lower | regex_replace('[-_.]+', '_') != python_package_import_name %}
+module-name = "{{ python_package_import_name }}"
+{%- endif %}
 wheel-exclude = [
   ".mypy_cache/**",
   "__pycache__/**",
