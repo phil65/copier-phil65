@@ -12,6 +12,9 @@ _jinja_extensions:
 _skip_if_exists:
   - CHANGELOG.md
   - AGENTS.md
+  # Ignored by git in the project: an update would overwrite the user's version for good
+  - .env
+  - .python-version
 
 # PROMPT --------------------------------
 project_name:
