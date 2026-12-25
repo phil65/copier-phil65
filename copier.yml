@@ -81,16 +81,15 @@ python_minimum_version:
   type: str
   help: The lowest supported python version (we support the last two releases)
   default: "3.14"
+  validator: >-
+    {% if not python_minimum_version | regex_search('^3\.(1[3-9]|[2-9][0-9])$') %}"{{ python_minimum_version }}" is not supported: use 3.13 or newer, without a patch version.{% endif %}
 
 python_package_import_name:
   type: str
   help: Your Python package import name (for `import NAME` in Python code)
   default: "{{ project_name | slugify('_') }}"
-
-python_package_command_line_name:
-  type: str
-  help: Your CLI name if any (for use in the shell)
-  default: "{{ project_name | slugify }}"
+  validator: >-
+    {% if not python_package_import_name | is_import_name %}"{{ python_package_import_name }}" can't be imported: use letters, digits and underscores, don't start with a digit, no Python keyword.{% endif %}
 
 libraries_use_qt:
   type: bool

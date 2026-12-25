@@ -1,16 +1,15 @@
-"""{{ project_name }}: main package.
-
-{{ project_description | wrap_text(86) | ensure_period }}
+{% set docstring = project_name ~ ": main package.\n\n" ~ project_description | wrap_text(86) | ensure_period -%}
+{{ "r" if "\\" in docstring }}"""{{ docstring | replace('"""', "'''") }}
 """
 
 from importlib.metadata import version
 
 __version__ = version("{{ python_package_distribution_name }}")
-__title__ = "{{ project_name }}"
+__title__ = {{ project_name | quoted }}
 
-__author__ = "{{ author_fullname }}"
-__author_email__ = "{{ author_email }}"
-__copyright__ = "Copyright (c) {{ copyright_date }} {{ copyright_holder }}"
+__author__ = {{ author_fullname | quoted }}
+__author_email__ = {{ author_email | quoted }}
+__copyright__ = {{ ("Copyright (c) " ~ copyright_date ~ " " ~ copyright_holder) | quoted }}
 __license__ = "MIT"
 __url__ = "https://{{ repository_provider }}/{{ repository_namespace }}/{{ repository_name }}"
 

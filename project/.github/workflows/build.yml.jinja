@@ -17,6 +17,9 @@ concurrency:  # A newer push to the same branch replaces the run in progress (no
 env:
   FORCE_COLOR: 1
   RUFF_OUTPUT_FORMAT: github
+{%- if libraries_use_qt %}
+  QT_QPA_PLATFORM: offscreen  # The runners have no display
+{%- endif %}
 
 jobs:
   lint:
@@ -177,8 +180,19 @@ jobs:
         run: uv build
 
       - name: Generate release notes
-        # From the Conventional Commits since the previous tag (cliff.toml)
-        run: uvx git-cliff --latest --strip header --output release-notes.md
+        id: notes
+        # From the Conventional Commits since the previous tag (cliff.toml). Not --latest: the
+        # newest tag of the repository can be another one.
+        # A final version skips its pre-releases (v1.0.0a1, b1, rc1): it lists their changes too.
+        run: |
+          skip=() ignore='^$'
+          if [[ "$GITHUB_REF_NAME" =~ (a|b|rc)[0-9]+$ ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            skip=(--exclude '*[ab][0-9]*' --exclude '*rc[0-9]*') ignore='(a|b|rc)[0-9]+$'
+          fi
+          previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${skip[@]}" "$GITHUB_REF_NAME^" || true)
+          uvx git-cliff ${previous:+"$previous.."} --ignore-tags "$ignore" --strip header --output release-notes.md
 
       - name: Publish package distributions to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
@@ -187,5 +201,6 @@ jobs:
         uses: ncipollo/release-action@v1
         with:
           bodyFile: release-notes.md
+          prerelease: {% raw %}${{ steps.notes.outputs.prerelease }}{% endraw %}
           artifacts: dist/*.whl,dist/*.tar.gz
           token: {% raw %}${{ secrets.GITHUB_TOKEN }}{% endraw %}

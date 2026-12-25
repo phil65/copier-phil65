@@ -3,13 +3,13 @@
 [project]
 name = "{{ python_package_distribution_name }}"
 version = "0.0.1"
-description = "{{ project_description }}"
+description = {{ project_description | quoted }}
 readme = "README.md"
 requires-python = ">={{ python_minimum_version }}"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [
-  { name = "{{ author_fullname }}", email = "{{ author_email }}" },
+  { name = {{ author_fullname | quoted }}, email = {{ author_email | quoted }} },
 ]
 keywords = []
 classifiers = [
@@ -52,20 +52,22 @@ Documentation = "https://{{ repository_namespace }}.github.io/{{ repository_name
 Issues = "https://github.com/{{ repository_namespace }}/{{ repository_name }}/issues"
 Source = "https://github.com/{{ repository_namespace }}/{{ repository_name }}"
 {%- for spec in specs %}
-"Spec: {{ spec.name }}" = "{{ spec.url }}"
+{{ ("Spec: " ~ spec.name) | quoted }} = {{ spec.url | quoted }}
 {%- endfor %}
 
 [dependency-groups]
 dev = [
   "deptry",
   "devtools",
+  "duty",
   "pyreadline3",
   "pytest",
+  "pytest-asyncio",
   "pytest-cov",
-  "pytest-xdist",  # CI runs the tests in parallel (-n auto)
 {%- if libraries_use_qt %}
   "pytest-qt",
 {%- endif %}
+  "pytest-xdist",  # CI runs the tests in parallel (-n auto)
   # Only add below (Copier)
 ]
 benchmark = ["pyinstrument"]
@@ -76,6 +78,7 @@ docs = [
 ]
 lint = [
   "ruff",
+  "tombi",
   "ty",
   # Only add below (Copier)
 ]
@@ -237,9 +240,11 @@ runtime-evaluated-decorators = [
   "typer.Typer.command",
 ]
 
+{% if python_minimum_version.split('.')[1] | int >= 14 -%}
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "__future__.annotations".msg = "Python 3.14+ evaluates annotations lazily (PEP 649); drop the import."
 
+{% endif -%}
 [tool.ruff.lint.isort]
 lines-after-imports = 2
 # lines-between-types = 1
@@ -280,6 +285,10 @@ incompatible-mutable-override = "ignore"
 default-groups = ["dev", "lint", "docs"]
 
 [tool.uv.build-backend]
+{#- uv_build derives the module from the distribution name: only written if that is wrong. #}
+{%- if python_package_distribution_name | lower | regex_replace('[-_.]+', '_') != python_package_import_name %}
+module-name = "{{ python_package_import_name }}"
+{%- endif %}
 wheel-exclude = [
   ".mypy_cache/**",
   "__pycache__/**",
