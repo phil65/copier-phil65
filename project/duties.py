@@ -69,22 +69,22 @@ def version(
 ):
     """Release a new version with git operations. (major|minor|patch|stable|alpha|beta|rc)."""
     # Check for uncommitted changes
-    result = ctx.run("git status --porcelain", capture=True)
+    result = ctx.run("git status --porcelain", capture="stdout")
     if result.strip():
         msg = "Cannot release with uncommitted changes. Please commit or stash first."
         raise RuntimeError(msg)
 
-    # Read current version
-    old_version = ctx.run("uv version --short", capture=True).strip()
+    # Read current version (stdout only: uv prints warnings to stderr)
+    old_version = ctx.run("uv version --short", capture="stdout").strip()
     print(f"Current version: {old_version}")
     bump_str = " ".join(f"--bump {i}" for i in bump_type)
     ctx.run(f"uv version {bump_str}")
-    new_version = ctx.run("uv version --short", capture=True).strip()
+    new_version = ctx.run("uv version --short", capture="stdout").strip()
     print(f"New version: {new_version}")
     ctx.run("git add pyproject.toml")
-    ctx.run(f'git commit -m "chore: bump version {old_version} -> {new_version}"')
+    ctx.run(["git", "commit", "-m", f"chore: bump version {old_version} -> {new_version}"])
 
     # Create and push tag
     tag = f"v{new_version}"
-    ctx.run(f"git tag {tag}")
+    ctx.run(["git", "tag", tag])
     print(f"Created tag: {tag}")
