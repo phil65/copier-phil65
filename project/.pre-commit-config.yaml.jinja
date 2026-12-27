@@ -33,15 +33,15 @@ repos:
   # --force-exclude: hooks pass the files by name, ruff would also check excluded ones (docs/)
   - repo: local
     hooks:
-      - id: ruff-format
-        name: ruff-format
-        entry: uv run --no-sync ruff format --force-exclude
-        language: system
-        types: [python]
-        require_serial: true
       - id: ruff-fix
         name: ruff-fix
         entry: uv run --no-sync ruff check --fix --force-exclude
+        language: system
+        types: [python]
+        require_serial: true
+      - id: ruff-format
+        name: ruff-format
+        entry: uv run --no-sync ruff format --force-exclude
         language: system
         types: [python]
         require_serial: true

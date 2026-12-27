@@ -5,25 +5,25 @@ from typing import Literal
 from duty import duty
 
 
+type BumpType = Literal["major", "minor", "patch", "stable", "alpha", "beta", "rc"]
+
+
 @duty(capture=False)
 def build(ctx, *args: str):
     """Build a MkNodes page."""
-    args_str = " " + " ".join(args) if args else ""
-    ctx.run(f"uv run mknodes build{args_str}")
+    ctx.run(["uv", "run", "mknodes", "build", *args])
 
 
 @duty(capture=False)
 def serve(ctx, *args: str):
     """Serve a MkNodes page."""
-    args_str = " " + " ".join(args) if args else ""
-    ctx.run(f"uv run mknodes serve{args_str}")
+    ctx.run(["uv", "run", "mknodes", "serve", *args])
 
 
 @duty(capture=False)
 def test(ctx, *args: str):
     """Run tests."""
-    args_str = " " + " ".join(args) if args else ""
-    ctx.run(f"uv run pytest{args_str}")
+    ctx.run(["uv", "run", "pytest", *args])
 
 
 @duty(capture=False)
@@ -58,15 +58,11 @@ def lint_check(ctx):
 @duty(capture=False)
 def changelog(ctx, *args: str):
     """Write the whole release history to CHANGELOG.md (git-cliff, see cliff.toml)."""
-    args_str = " " + " ".join(args) if args else ""
-    ctx.run(f"uvx git-cliff --output CHANGELOG.md{args_str}")
+    ctx.run(["uvx", "git-cliff", "--output", "CHANGELOG.md", *args])
 
 
 @duty(capture=False)
-def version(
-    ctx,
-    *bump_type: Literal["major", "minor", "patch", "stable", "alpha", "beta", "rc"],
-):
+def version(ctx, bump: BumpType, *extra: BumpType):
     """Release a new version with git operations. (major|minor|patch|stable|alpha|beta|rc)."""
     # Check for uncommitted changes
     result = ctx.run("git status --porcelain", capture="stdout")
@@ -77,8 +73,8 @@ def version(
     # Read current version (stdout only: uv prints warnings to stderr)
     old_version = ctx.run("uv version --short", capture="stdout").strip()
     print(f"Current version: {old_version}")
-    bump_str = " ".join(f"--bump {i}" for i in bump_type)
-    ctx.run(f"uv version {bump_str}")
+    bump_args = [arg for part in (bump, *extra) for arg in ("--bump", part)]
+    ctx.run(["uv", "version", *bump_args])
     new_version = ctx.run("uv version --short", capture="stdout").strip()
     print(f"New version: {new_version}")
     ctx.run("git add pyproject.toml")
