@@ -21,8 +21,9 @@ that cover the change; don't run the whole suite again right before pushing.
 
 ## Specs
 
-Protocols / APIs this project implements (keep the Targets column up to date when touching
-protocol code). Write "unpinned (tracks latest)" if no version is targeted.
+Protocols / APIs this project implements. A targeted version stands in one place: in the code or lock file,
+else as `pin` in `.repodeck.toml`; the Targets column names that place. Without one, write the version in
+the column and keep it up to date, or "unpinned (tracks latest)" if none is targeted.
 
 | Spec | URL | Targets | Code | Update check |
 |---|---|---|---|---|
